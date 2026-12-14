@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from core.env import load_env_file
+from core.env import apply_app_timezone, load_env_file
 
 from .engine import QuizEngine
 
@@ -81,6 +81,7 @@ class AddQuestionIn(BaseModel):
 
 def create_app(data_dir: str | Path | None = None) -> FastAPI:
     load_env_file()
+    apply_app_timezone()
 
     engine = QuizEngine(data_dir or os.environ.get("QUIZ_DATA_DIR"))
 
