@@ -24,7 +24,8 @@ const fmtDay = (iso) =>
 const fmtInterval = (days) =>
   days < 1 ? `${Math.round(days * 1440)} мин` :
   days < 30 ? `${Math.round(days)} дн.` : `${(days / 30).toFixed(1)} мес.`;
-const GEN_LABEL = { llm: "LLM", offline: "офлайн", "offline-fallback": "офлайн*" };
+const GEN_LABEL = { llm: "LLM", offline: "офлайн-шаблоны",
+  "offline-fallback": "шаблоны (LLM недоступна)" };
 const FMT_LABEL = { choice: "выбор", bool: "верно/неверно", text: "свободный ответ" };
 const STAGE_LABEL = { materials: "материалы", questions: "вопросы",
                       check: "проверка" };
@@ -197,7 +198,7 @@ async function loadForYou() {
     <div class="fy-sub">по анкете читателя${profile && profile.age_label
       ? " · возраст " + profile.age_label +
         (profile.band_label ? " (" + profile.band_label + ")" : "")
-      : ""} · ${d.interests.join(", ")}</div>
+      : ""} · ${esc(d.interests.join(", "))}</div>
     <div class="topics-grid" id="fy-grid"></div></div>`;
   const grid = box.querySelector("#fy-grid");
   for (const t of d.topics) {
@@ -205,7 +206,7 @@ async function loadForYou() {
     card.className = "topic-card";
     card.innerHTML = `
       <div class="topic-rank">${t.source === "wiki" ? "поиск Wikipedia" : "рубрика редакции"}</div>
-      <div class="topic-title">${t.title}</div>
+      <div class="topic-title">${esc(t.title)}</div>
       <div class="topic-meta">
         <span class="interest-note">по интересу «${t.matched.join("», «")}»</span>
       </div>
@@ -239,7 +240,7 @@ async function loadTopics() {
     card.className = "topic-card";
     card.innerHTML = `
       <div class="topic-rank">№ ${t.rank} · тираж ${t.views.toLocaleString("ru-RU")}</div>
-      <div class="topic-title">${t.title}</div>
+      <div class="topic-title">${esc(t.title)}</div>
       <div class="topic-meta">
         <span class="interest-note">интерес читателя: ${Math.round(t.interest * 100)}%</span>
       </div>
@@ -330,6 +331,7 @@ async function startBatch(topic, btn) {
   btn.textContent = "Верстаем…";
   const panel = $("#batch-panel");
   panel.classList.remove("hidden");
+  $("#quiz-empty").classList.add("hidden");
   panel.innerHTML = `<div class="batch-progress">
     Свёрстываем набор из 5 опросников по теме «${esc(topic)}»:
     материалы → вопросы → проверка…</div>`;
@@ -339,7 +341,17 @@ async function startBatch(topic, btn) {
       { topic, mode: blitzMode() ? "blitz" : "normal" });
     renderBatch(res);
   } catch (e) {
-    panel.innerHTML = `<div class="notice">Не удалось собрать набор: ${esc(e.message)}</div>`;
+    $("#quiz-empty")?.classList.add("hidden");
+    panel.innerHTML = `<div class="batch-box">
+      <div class="kicker">набор опросников</div>
+      <div class="headline" style="font-size:20px">Сборка не завершилась</div>
+      <div class="stages"><div class="stage-row no"><span class="stage-mark">✗</span>
+        <span class="stage-name">запрос к серверу</span>
+        <span class="stage-detail">${esc(e.message)}</span></div></div>
+      <p class="hint">Тема «${esc(topic)}». Уже сохранённые опросники не пострадали.</p>
+      <button class="btn" id="batch-retry">Повторить</button></div>`;
+    panel.querySelector("#batch-retry").addEventListener("click", () =>
+      startBatch(batchTopic, document.createElement("button")));
   } finally {
     btn.disabled = false;
     btn.textContent = "Набор ×5";
@@ -569,8 +581,8 @@ function showExplanation(card, r, correct, prefix = "") {
   ex.classList.remove("hidden");
   ex.innerHTML =
     `<div class="verdict ${correct ? "ok" : "no"}">${prefix}${correct
-      ? "Верно!" : `правильный ответ: «${r.answer}»`}</div>` +
-    (r.explanation ? `<div>${r.explanation}</div>` : "");
+      ? "Верно!" : `правильный ответ: «${esc(r.answer)}»`}</div>` +
+    (r.explanation ? `<div>${esc(r.explanation)}</div>` : "");
 }
 
 function rateRow(card, i) {
@@ -619,7 +631,7 @@ function renderQuestion() {
         : `<span class="q-tag">${esc(q.source)}</span>`) : ""}
       ${flagged}
     </div>
-    <div class="q-text">${q.question}</div>
+    <div class="q-text">${esc(q.question)}</div>
     ${quiz.image ? `<div class="q-image">
       <button class="btn small q-image-btn">Показать иллюстрацию</button>
       <div class="q-image-box hidden"></div>
@@ -648,14 +660,27 @@ function renderQuestion() {
     times[qIndex] = elapsedSec();
     stopTimer();
     answers[qIndex] = chosen;
-    const r = await post(`api/quizzes/${quiz.id}/check`,
-                         { index: qIndex, chosen });
+    let r;
+    try {
+      r = await post(`api/quizzes/${quiz.id}/check`,
+                     { index: qIndex, chosen });
+    } catch (e) {
+      // ответ не засчитан — даём ответить ещё раз, а не «зависаем»
+      answered = false;
+      startTimer();
+      const ex = card.querySelector(".q-explain");
+      ex.classList.remove("hidden");
+      ex.innerHTML = `<div class="notice">Не удалось проверить ответ: ${esc(e.message)}. Попробуйте ещё раз.</div>`;
+      return;
+    }
     verdicts[qIndex] = r.correct;
     opts.querySelectorAll(".opt-btn").forEach((x) => {
       x.disabled = true;
       if (x.dataset.val === r.answer) x.classList.add("picked");
     });
-    if (btn) btn.classList.add(r.correct ? "picked" : "");
+    // DOMTokenList.add("") бросает исключение — раньше на неверном
+    // ответе викторина «зависала» без пояснения и кнопки «Далее».
+    if (btn && !r.correct) btn.classList.add("wrong");
     card.insertAdjacentHTML("beforeend",
       `<div class="stamp ${r.correct ? "ok" : "no"}">${r.correct ? "ВЕРНО" : "НЕВЕРНО"}</div>`);
     showExplanation(card, r, r.correct);
@@ -679,7 +704,7 @@ function renderQuestion() {
       const b = document.createElement("button");
       b.className = "opt-btn";
       b.dataset.val = opt;
-      b.innerHTML = `<span class="letter">${LETTERS[i] || i + 1}</span><span>${opt}</span>`;
+      b.innerHTML = `<span class="letter">${LETTERS[i] || i + 1}</span><span>${esc(opt)}</span>`;
       b.addEventListener("click", () => markAnswered(opt, b));
       opts.appendChild(b);
     });
@@ -741,7 +766,7 @@ async function finishQuiz() {
     <div class="front-page">
       <div class="fp-kicker">Последняя полоса · ${res.mode === "blitz" ? "блиц" : "обычная викторина"}</div>
       <div class="fp-headline">${head}</div>
-      <div class="fp-sub">«${quiz.title}» — верно ${res.score} из ${res.total}</div>
+      <div class="fp-sub">«${esc(quiz.title)}» — верно ${res.score} из ${res.total}</div>
       <div class="fp-rule"></div>
       <div class="fp-stats">
         <div class="fp-stat"><div class="v">${res.points}</div><div class="l">очков</div></div>
@@ -758,11 +783,11 @@ async function finishQuiz() {
     res.results.map((r) => `
     <div class="review-item">
       <span class="pts">+${r.points}</span>
-      <div class="rq">${r.i + 1}. ${r.question} <span class="q-tag">${r.qtype}</span></div>
+      <div class="rq">${r.i + 1}. ${esc(r.question)} <span class="q-tag">${r.qtype}</span></div>
       ${r.skipped ? `<div class="ra">— вопрос пропущен</div>`
-        : `<div class="ra ${r.correct ? "ok" : "no"}">${r.correct ? "✓" : "✗"} ваш ответ: ${r.chosen ?? "—"}</div>`}
-      ${!r.correct && !r.skipped ? `<div class="ra ok">правильно: ${r.answer}</div>` : ""}
-      ${r.explanation ? `<div class="exp">${r.explanation}</div>` : ""}
+        : `<div class="ra ${r.correct ? "ok" : "no"}">${r.correct ? "✓" : "✗"} ваш ответ: ${esc(r.chosen ?? "—")}</div>`}
+      ${!r.correct && !r.skipped ? `<div class="ra ok">правильно: ${esc(r.answer)}</div>` : ""}
+      ${r.explanation ? `<div class="exp">${esc(r.explanation)}</div>` : ""}
     </div>`).join("");
   $("#res-back").addEventListener("click", () => { showTab("topics"); loadTopics(); });
   $("#res-review-tab").addEventListener("click", () => { showTab("review"); loadReview(); });
@@ -850,7 +875,10 @@ function renderEditor() {
   </div>`;
   box.querySelectorAll("[data-st]").forEach((b) =>
     b.addEventListener("click", () => setQuizStatus(b.dataset.st)));
-  box.querySelectorAll(".edit-item").forEach((row) => {
+  // форма правки тоже .edit-item, но без кнопок строки — пропускаем её
+  // (раньше null.addEventListener обрывал renderEditor и «Сохранить»
+  // в форме правки не работало)
+  box.querySelectorAll(".edit-item:not(.edit-form)").forEach((row) => {
     const i = +row.dataset.i;
     row.querySelector('[data-act="del"]').addEventListener("click", async () => {
       try { await del(`api/quizzes/${quiz.id}/questions/${i}`);
@@ -978,9 +1006,9 @@ async function renderCard(card) {
     ex.classList.remove("hidden");
     ex.innerHTML =
       `<div class="verdict ${r.correct ? "ok" : "no"}">${r.correct
-        ? "Верно!" : `правильный ответ: «${r.answer}»`}
+        ? "Верно!" : `правильный ответ: «${esc(r.answer)}»`}
         — следующий показ через ${fmtInterval(r.interval_days)}</div>` +
-      (r.explanation ? `<div>${r.explanation}</div>` : "") +
+      (r.explanation ? `<div>${esc(r.explanation)}</div>` : "") +
       `<div><button class="btn small" id="card-next">Дальше (осталось ${r.remaining_due})</button></div>`;
     ex.querySelector("#card-next").addEventListener("click", () => {
       loadReview(); updateReviewBadge();
@@ -1000,7 +1028,7 @@ async function renderCard(card) {
       const b = document.createElement("button");
       b.className = "opt-btn";
       b.dataset.val = opt;
-      b.innerHTML = `<span class="letter">${LETTERS[i] || i + 1}</span><span>${opt}</span>`;
+      b.innerHTML = `<span class="letter">${LETTERS[i] || i + 1}</span><span>${esc(opt)}</span>`;
       b.addEventListener("click", () => answer(opt, b));
       opts.appendChild(b);
     });
@@ -1047,7 +1075,7 @@ async function loadHistory() {
       `<span class="gen-tag st-${q.status || "draft"}">${q.status_label || "черновик"}</span>`,
     ].join("");
     row.innerHTML = `
-      <div class="hist-title">${q.title}</div>
+      <div class="hist-title">${esc(q.title)}</div>
       ${tags}
       <span class="hist-meta">${q.questions} вопр. · ${fmtDT(q.created_ts)} · попыток: ${q.attempts}</span>
       <span class="hist-score ${cls}">${score}</span>

@@ -210,3 +210,32 @@ def test_editor_update_reflected_in_next_run(client):
     })
     again = client.get(f"/api/quizzes/{q['id']}").json()
     assert again["questions"][target["i"]]["question"] == new_q
+
+
+# ----------------------------------------------------------------------
+# Фильтр контента провайдера LLM: честная причина фолбэка, без лишних
+# повторных вызовов по той же статье
+# ----------------------------------------------------------------------
+
+def test_content_filter_fallback_reason_and_no_retries(tmp_path):
+    import asyncio
+    from apps.quiz.engine import QuizEngine
+    from core.llm import LLMResponse
+
+    eng = QuizEngine(tmp_path)
+    calls = []
+
+    async def fake_chat(msgs, **kw):
+        calls.append(1)
+        return LLMResponse(content="", finish_reason="content_filter",
+                           offline=False, model="fake")
+
+    eng.llm.chat = fake_chat
+    r1 = asyncio.run(eng._gen_llm("Статья", "текст " * 50, 5, 2.0,
+                                  {"fact": 1.0}))
+    assert r1 is None and len(calls) == 1          # без повтора
+    assert "фильтр" in eng.llm_fallback_reason("Статья")
+    r2 = asyncio.run(eng._gen_llm("Статья", "текст " * 50, 5, 2.0,
+                                  {"fact": 1.0}))
+    assert r2 is None and len(calls) == 1          # статья помечена
+    assert eng.llm_fallback_reason("Другая") == ""

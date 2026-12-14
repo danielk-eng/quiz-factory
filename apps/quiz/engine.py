@@ -16,6 +16,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from core.db import connect as _db_connect
 from core.adaptation import AdaptationStore
 from core.llm import LLMClient, LLMError, LLMSettings
 from core.memory import MemoryStream
@@ -237,6 +238,10 @@ def topic_key(topic: str) -> str:
     return f"topic:{slug}"
 
 
+GEN_NOTE = {"llm": "LLM", "offline": "офлайн-шаблоны",
+            "offline-fallback": "офлайн-шаблоны вместо LLM"}
+
+
 class QuizEngine:
     def __init__(
         self,
@@ -251,7 +256,7 @@ class QuizEngine:
         self.memory = MemoryStream(db)
         self.adaptation = AdaptationStore(db, ADAPTATION_DEFAULTS,
                                         ADAPTATION_BOUNDS)
-        self._conn = sqlite3.connect(db, check_same_thread=False)
+        self._conn = _db_connect(db)
         self._conn.row_factory = sqlite3.Row
         self._conn.executescript(_SCHEMA)
         self._migrate()
@@ -645,6 +650,11 @@ class QuizEngine:
                 "сложных" if target > 2.3 else "средних по сложности"
         hint = ", ".join(sorted(weights, key=weights.get,
                                 reverse=True)[:3])
+        fails = self.__dict__.setdefault("_llm_fail", {})
+        blocked = fails.get(title)
+        if blocked and blocked[1] and time.time() - blocked[2] < 3600:
+            # статья уже отклонена фильтром провайдера — не тратим вызовы
+            return None
         for attempt in range(2):
             try:
                 msgs = Q.build_llm_messages(title, text, count, label,
@@ -655,12 +665,28 @@ class QuizEngine:
                                  "JSON-массив, без текста и markdown."})
                 resp = await self.llm.chat(
                     msgs, temperature=0.4, max_tokens=LLM_MAX_TOKENS)
+                if not resp.content.strip() and                         resp.finish_reason == "content_filter":
+                    fails[title] = ("LLM-провайдер отклонил текст статьи "
+                                    "фильтром контента", True, time.time())
+                    return None
                 qs = Q.parse_llm_questions(resp.content)
                 if len(qs) >= max(3, count - 2):
+                    fails.pop(title, None)
                     return qs
-            except (LLMError, Q.QuestionParseError):
-                continue
+                fails[title] = ("LLM вернула слишком мало вопросов",
+                                False, time.time())
+            except LLMError as e:
+                fails[title] = (f"LLM недоступна: {e}"[:160], False,
+                                time.time())
+            except Q.QuestionParseError:
+                fails[title] = ("ответ LLM не распарсился", False,
+                                time.time())
         return None
+
+    def llm_fallback_reason(self, title: str) -> str:
+        """Почему по статье сработал офлайн-фолбэк (для этапов и UI)."""
+        rec = self.__dict__.get("_llm_fail", {}).get(title)
+        return rec[0] if rec else ""
 
     async def _gen_for_article(
         self, art: wiki.WikiArticle, count: int, target: float,
@@ -856,7 +882,11 @@ class QuizEngine:
             stages.append({"stage": "questions", "preset": key,
                            "ok": True,
                            "detail": f"{label}: {len(qs)} вопросов "
-                                     f"({gen})"})
+                                     f"({GEN_NOTE.get(gen, gen)})"
+                                     + (f" — {self.llm_fallback_reason(art.title)}"
+                                        if gen == "offline-fallback"
+                                        and self.llm_fallback_reason(art.title)
+                                        else "")})
         stages.append({"stage": "check", "ok": bool(quizzes),
                        "detail": f"готово {len(quizzes)} из "
                                  f"{len(QUIZ_PRESETS)} опросников"})
@@ -905,8 +935,9 @@ class QuizEngine:
             note = (f"Статья в топ-{rank} самых просматриваемых материалов "
                     f"русской Wikipedia"
                     + (f" за {day}" if day else "")
-                    + f" — {views:,} просмотров. popularity растёт, "
-                      "когда тема в новостях и в сети.")
+                    + f" — {views:,} просмотров".replace(",", "\u00a0")
+                    + ". Просмотры растут, когда тема в новостях "
+                      "и обсуждается в сети.")
         else:
             note = ("Тема выбрана вне сводки трендов — показатели "
                     "популярности недоступны.")

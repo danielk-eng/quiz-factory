@@ -250,6 +250,7 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: var(--a
 .opt-btn:disabled { cursor: default; }
 .opt-btn.cut { opacity: .35; text-decoration: line-through; }
 .opt-btn.picked { border-color: var(--ink); }
+.opt-btn.wrong { border-color: #a33; color: #a33; text-decoration: line-through; }
 
 /* повёрнутый штамп поверх карточки */
 .stamp {
