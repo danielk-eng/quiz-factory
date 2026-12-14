@@ -7,7 +7,7 @@
 | Что сдать | Ссылка |
 |---|---|
 | Репозиторий с исходным кодом | https://github.com/danielk-eng/quiz-factory |
-| Работающая версия | https://quiz-factory.vercel.app |
+| Работающая версия | https://quiz-factory-danielk.vercel.app |
 | Скриншоты основных экранов | [docs/screenshots/](docs/screenshots/) — список ниже в разделе [«Скриншоты»](#скриншоты) |
 | История работы с AI | [docs/AI_HISTORY.md](docs/AI_HISTORY.md) |
 
@@ -62,34 +62,34 @@ python -m pytest tests/ -q      # или: make test
 Через API работающей версии (локально замените адрес на http://127.0.0.1:8002):
 
 ```bash
-curl https://quiz-factory.vercel.app/api/topics
-curl -X POST https://quiz-factory.vercel.app/api/quizzes \
+curl https://quiz-factory-danielk.vercel.app/api/topics
+curl -X POST https://quiz-factory-danielk.vercel.app/api/quizzes \
   -H 'Content-Type: application/json' -d '{"topic":"Байкал","mode":"blitz"}'
-curl -X POST https://quiz-factory.vercel.app/api/quizzes/batch \
+curl -X POST https://quiz-factory-danielk.vercel.app/api/quizzes/batch \
   -H 'Content-Type: application/json' -d '{"topic":"Байкал"}'
-curl https://quiz-factory.vercel.app/api/quizzes/1/materials   # статья + фрагменты
-curl -X POST https://quiz-factory.vercel.app/api/quizzes/1/status \
+curl https://quiz-factory-danielk.vercel.app/api/quizzes/1/materials   # статья + фрагменты
+curl -X POST https://quiz-factory-danielk.vercel.app/api/quizzes/1/status \
   -H 'Content-Type: application/json' -d '{"status":"ready"}'
-curl -X POST https://quiz-factory.vercel.app/api/quizzes/1/questions/0 \
+curl -X POST https://quiz-factory-danielk.vercel.app/api/quizzes/1/questions/0 \
   -H 'Content-Type: application/json' \
   -d '{"answer":"новый ответ","distractors":["а","б","в"]}'
-curl 'https://quiz-factory.vercel.app/api/quizzes/1?editor=1'   # с эталонными ответами
-curl -X POST https://quiz-factory.vercel.app/api/quizzes/1/check \
+curl 'https://quiz-factory-danielk.vercel.app/api/quizzes/1?editor=1'   # с эталонными ответами
+curl -X POST https://quiz-factory-danielk.vercel.app/api/quizzes/1/check \
   -H 'Content-Type: application/json' -d '{"index":0,"chosen":"1642 метра"}'
-curl -X POST https://quiz-factory.vercel.app/api/quizzes/1/lifeline/fifty \
+curl -X POST https://quiz-factory-danielk.vercel.app/api/quizzes/1/lifeline/fifty \
   -H 'Content-Type: application/json' -d '{"index":0}'
-curl -X POST https://quiz-factory.vercel.app/api/quizzes/1/submit \
+curl -X POST https://quiz-factory-danielk.vercel.app/api/quizzes/1/submit \
   -H 'Content-Type: application/json' \
   -d '{"answers":["1642 метра","…"],"times":[3.2,4.0],"skips":[]}'
-curl -X POST https://quiz-factory.vercel.app/api/daily      # викторина дня (дедуп по day_key)
-curl https://quiz-factory.vercel.app/api/profile            # анкета читателя
-curl -X POST https://quiz-factory.vercel.app/api/profile \
+curl -X POST https://quiz-factory-danielk.vercel.app/api/daily      # викторина дня (дедуп по day_key)
+curl https://quiz-factory-danielk.vercel.app/api/profile            # анкета читателя
+curl -X POST https://quiz-factory-danielk.vercel.app/api/profile \
   -H 'Content-Type: application/json' \
   -d '{"interests":["космос","история"],"age_min":25,"age_max":30}'
-curl https://quiz-factory.vercel.app/api/personal-topics    # темы под интересы
-curl https://quiz-factory.vercel.app/api/review             # due-карточки SM-2
-curl https://quiz-factory.vercel.app/api/stats              # точность, рекорды, дни
-curl https://quiz-factory.vercel.app/api/adaptation
+curl https://quiz-factory-danielk.vercel.app/api/personal-topics    # темы под интересы
+curl https://quiz-factory-danielk.vercel.app/api/review             # due-карточки SM-2
+curl https://quiz-factory-danielk.vercel.app/api/stats              # точность, рекорды, дни
+curl https://quiz-factory-danielk.vercel.app/api/adaptation
 ```
 
 ## Данные
@@ -112,7 +112,7 @@ curl https://quiz-factory.vercel.app/api/adaptation
 
 Ниже — устройство интерфейса, сценарий проверки и логика приложения: источники, генерация вопросов, набор ×5, прохождение, редактор и статусы.
 
-Открыть работающую версию https://quiz-factory.vercel.app (или локально http://127.0.0.1:8002) — вкладки «Первая полоса», «Анкета»,
+Открыть работающую версию https://quiz-factory-danielk.vercel.app (или локально http://127.0.0.1:8002) — вкладки «Первая полоса», «Анкета»,
 «Викторина», «Повторение», «Сводка», «Архив», «Редакция». UI свёрстан как вечерняя
 газета: кремовая «бумага» (и «ночной выпуск» в тёмной теме), заголовки
 трендов с «тиражом» (просмотры), ответы — карточки с литерами А/Б/В/Г
