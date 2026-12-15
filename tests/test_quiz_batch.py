@@ -233,9 +233,10 @@ def test_content_filter_fallback_reason_and_no_retries(tmp_path):
     eng.llm.chat = fake_chat
     r1 = asyncio.run(eng._gen_llm("Статья", "текст " * 50, 5, 2.0,
                                   {"fact": 1.0}))
-    assert r1 is None and len(calls) == 1          # без повтора
+    assert r1 is None and len(calls) >= 2          # полный текст, затем фрагменты
     assert "фильтр" in eng.llm_fallback_reason("Статья")
+    before = len(calls)
     r2 = asyncio.run(eng._gen_llm("Статья", "текст " * 50, 5, 2.0,
                                   {"fact": 1.0}))
-    assert r2 is None and len(calls) == 1          # статья помечена
+    assert r2 is None and len(calls) == before     # статья помечена
     assert eng.llm_fallback_reason("Другая") == ""

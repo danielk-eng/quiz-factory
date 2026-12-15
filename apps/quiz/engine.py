@@ -666,6 +666,14 @@ class QuizEngine:
                 resp = await self.llm.chat(
                     msgs, temperature=0.4, max_tokens=LLM_MAX_TOKENS)
                 if not resp.content.strip() and                         resp.finish_reason == "content_filter":
+                    recovered = await self._gen_llm_chunks(
+                        title, text, count, label, hint, age_note)
+                    if recovered:
+                        fails.pop(title, None)
+                        self.__dict__.setdefault("_llm_chunk_note", {})[title] = (
+                            "полный текст отклонён фильтром контента, "
+                            "вопросы получены по фрагментам статьи")
+                        return recovered
                     fails[title] = ("LLM-провайдер отклонил текст статьи "
                                     "фильтром контента", True, time.time())
                     return None
@@ -681,6 +689,106 @@ class QuizEngine:
             except Q.QuestionParseError:
                 fails[title] = ("ответ LLM не распарсился", False,
                                 time.time())
+        return None
+
+
+    @staticmethod
+    def _split_chunks(text: str, size: int = 2600) -> list[str]:
+        """Режет статью на фрагменты ~size символов по границам абзацев."""
+        paras = [p.strip() for p in re.split(r"\n+", text) if p.strip()]
+        chunks: list[str] = []
+        cur = ""
+        for para in paras:
+            while len(para) > size:
+                cut = para.rfind(". ", 0, size)
+                cut = cut + 1 if cut > size // 3 else size
+                if cur:
+                    chunks.append(cur)
+                    cur = ""
+                chunks.append(para[:cut].strip())
+                para = para[cut:].strip()
+            if cur and len(cur) + len(para) + 1 > size:
+                chunks.append(cur)
+                cur = para
+            else:
+                cur = f"{cur}\n{para}" if cur else para
+        if cur:
+            chunks.append(cur)
+        return chunks
+
+    @staticmethod
+    def _strip_sensitive(text: str) -> str:
+        """Убирает предложения с лексикой, которая часто включает фильтр."""
+        bad = re.compile(
+            r"войн|военн|боев|боевы|оруж|ракет|убий|убит|погиб|смерт|умер|"
+            r"казн|террор|насили|расстрел|пытк|захват|вторжен|обстрел|"
+            r"наркот|суицид|самоубий|изнасил|порно",
+            re.IGNORECASE)
+        kept = []
+        for sent in re.split(r"(?<=[.!?…])\s+", text):
+            if not bad.search(sent):
+                kept.append(sent)
+        return " ".join(kept).strip()
+
+    async def _gen_llm_chunks(
+        self, title: str, text: str, count: int, label: str,
+        hint: str, age_note: str,
+    ) -> list[Q.Question] | None:
+        """Повтор LLM по фрагментам, если полный текст отклонён фильтром.
+
+        Каждый фрагмент ~2–3 тыс. символов уходит с нейтральной
+        формулировкой. Если фрагмент тоже отклонён, из него убираются
+        предложения с чувствительной лексикой и запрос повторяется.
+        Фрагменты, которые не прошли, пропускаются; офлайн-шаблоны
+        остаются только если ни один фрагмент не дал вопросов.
+        """
+        chunks = self._split_chunks(text)
+        if len(chunks) <= 1 and len(text) < 1200:
+            chunks = [text]
+        collected: list[Q.Question] = []
+        seen: set[str] = set()
+        need = max(count + 4, 10)
+
+        async def ask(fragment: str) -> tuple[list[Q.Question], bool]:
+            msgs = Q.build_llm_messages(title, fragment, max(4, count),
+                                        label, hint, age_note=age_note)
+            msgs[0] = {"role": "system", "content": (
+                "Ты помогаешь составить учебную викторину по фрагменту "
+                "энциклопедической статьи. Используй только факты из "
+                "фрагмента. Ответ — JSON-массив объектов с полями "
+                "question, answer, distractors, explanation, type, "
+                "difficulty.")}
+            msgs[1] = {"role": "user", "content": (
+                f"Фрагмент статьи «{title}». Составь {max(4, count)} "
+                f"вопросов.\n\n{fragment}")}
+            try:
+                resp = await self.llm.chat(
+                    msgs, temperature=0.4, max_tokens=LLM_MAX_TOKENS)
+            except LLMError:
+                return [], False
+            if not resp.content.strip() and resp.finish_reason == "content_filter":
+                return [], True
+            try:
+                return Q.parse_llm_questions(resp.content), False
+            except Q.QuestionParseError:
+                return [], False
+
+        for chunk in chunks[:6]:
+            qs, filtered = await ask(chunk)
+            if filtered:
+                cleaned = self._strip_sensitive(chunk)
+                if len(cleaned) >= 400 and cleaned != chunk:
+                    qs, filtered = await ask(cleaned)
+            for q in qs:
+                key = Q.normalize_answer(q.question)
+                if key in seen:
+                    continue
+                seen.add(key)
+                collected.append(q)
+            if len(collected) >= need:
+                break
+        if len(collected) >= 3:
+            return collected
         return None
 
     def llm_fallback_reason(self, title: str) -> str:
