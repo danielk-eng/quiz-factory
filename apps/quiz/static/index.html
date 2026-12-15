@@ -43,7 +43,7 @@
         <div class="daily-sub" id="daily-sub">пять главных тем выпуска · по паре вопросов из каждой</div>
         <div class="daily-actions">
           <button class="btn primary" id="daily-start">Играть</button>
-          <label class="mode-check"><input type="checkbox" id="blitz-mode"> блиц — 15 секунд на вопрос</label>
+          <label class="mode-check"><input type="checkbox" id="blitz-mode" aria-label="Блиц"> блиц — 15 секунд на вопрос</label>
         </div>
         <div class="daily-history" id="daily-history"></div>
       </div>
@@ -60,7 +60,7 @@
         Wikipedia недоступна — выпуск свёрстан из демо-фикстур.
       </div>
       <div class="form-row" id="custom-row">
-        <input type="text" id="custom-topic" placeholder="Своя тема: статья Wikipedia, напр. «Марс»">
+        <input type="text" id="custom-topic" placeholder="Своя тема: статья Wikipedia, напр. «Марс»" aria-label="Своя тема: статья Wikipedia, напр. «Марс»">
         <button class="btn" id="custom-create">Составить викторину</button>
         <button class="btn" id="custom-batch">Набор ×5</button>
       </div>
@@ -82,7 +82,7 @@
           <div class="chips" id="interest-chips"></div>
           <div class="form-row">
             <input type="text" id="interest-custom"
-                   placeholder="Свои рубрики через запятую: космос, история…">
+                   placeholder="Свои рубрики через запятую: космос, история…" aria-label="Свои рубрики через запятую: космос, история…">
           </div>
         </div>
         <div class="reader-block">
@@ -90,10 +90,10 @@
           <div class="age-row">
             <span class="age-word">от</span>
             <input type="number" id="age-min" min="3" max="110"
-                   placeholder="25">
+                   placeholder="25" aria-label="25">
             <span class="age-word">до</span>
             <input type="number" id="age-max" min="3" max="110"
-                   placeholder="30">
+                   placeholder="30" aria-label="30">
           </div>
           <div class="chips" id="age-presets"></div>
         </div>
@@ -131,7 +131,7 @@
           <span class="hud-item" id="hud-combo-wrap">Серия: <b id="hud-combo">×0</b></span>
           <span class="hud-item timer hidden" id="hud-timer-wrap">Таймер: <b id="hud-timer">15</b></span>
           <div class="lifelines">
-            <button class="btn small life" id="life-fifty" title="Убрать два неверных варианта">50/50</button>
+            <button class="btn small life" id="life-fifty" title="Убрать два неверных варианта" aria-label="Убрать два неверных варианта">50/50</button>
             <button class="btn small life" id="life-skip" title="Пропустить без штрафа к серии">Пропуск ×2</button>
           </div>
         </div>
@@ -200,7 +200,7 @@
           <div class="form-row" style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="btn small" id="state-export">Экспорт .json</button>
             <input type="file" id="state-file"
-                   accept=".json,application/json" class="hidden">
+                   accept=".json,application/json" class="hidden" aria-label="Файл состояния">
             <button class="btn small" id="state-pick">Импорт из файла…</button>
           </div>
           <p class="hint" id="state-status"></p>
