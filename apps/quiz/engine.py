@@ -957,10 +957,15 @@ class QuizEngine:
         try:
             art = await self._article(topic)
         except Exception as e:
+            msg = str(e)
+            friendly = (f"Статья «{topic}» не найдена в русской Википедии. "
+                        "Проверьте название или выберите тему из списка."
+                        if "404" in msg else
+                        "Не удалось загрузить статью из Википедии. Попробуйте ещё раз.")
             stages.append({"stage": "materials", "ok": False,
-                           "error": str(e)[:200]})
+                           "error": friendly})
             return {"ok": False, "topic": topic, "stages": stages,
-                    "error": f"Не удалось получить статью: {e}"[:300],
+                    "error": friendly,
                     "quizzes": [], "materials": None}
         stages.append({"stage": "materials", "ok": True,
                        "detail": f"статья «{art.title}» "

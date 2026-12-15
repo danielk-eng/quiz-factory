@@ -143,8 +143,13 @@ def create_app(data_dir: str | Path | None = None) -> FastAPI:
         except ValueError as e:
             raise HTTPException(422, str(e))
         except Exception as e:
+            msg = str(e)
+            if "404" in msg:
+                raise HTTPException(
+                    404, f"Статья «{req.topic.strip()}» не найдена в русской Википедии. "
+                         "Проверьте название или выберите тему из списка.")
             raise HTTPException(
-                503, f"Не удалось получить статью: {str(e)[:200]}")
+                503, "Не удалось загрузить статью из Википедии. Попробуйте ещё раз.")
 
     @app.post("/api/quizzes/batch")
     async def quiz_batch(req: QuizIn) -> dict:

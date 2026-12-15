@@ -46,3 +46,20 @@ def test_sensitive_sentences_removed_but_facts_kept():
     cleaned = QuizEngine._strip_sensitive(text)
     assert "1909" in cleaned and "автомобили" in cleaned
     assert "войне" not in cleaned
+
+
+def test_missing_article_message_is_human(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from apps.quiz import engine as E
+    from apps.quiz.app import create_app
+
+    async def missing(topic):
+        raise RuntimeError("Client error '404 Not Found' for url 'https://ru.wikipedia.org/x'")
+
+    app = create_app(tmp_path / "data")
+    client = TestClient(app)
+    monkeypatch.setattr(E.wiki, "fetch_article", missing)
+    r = client.post("/api/quizzes", json={"topic": "нетакойстатьи"})
+    assert r.status_code == 404
+    assert "не найдена" in r.json()["detail"]
+    assert "http" not in r.json()["detail"]
