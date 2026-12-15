@@ -9,7 +9,6 @@
 | Репозиторий с исходным кодом | https://github.com/danielk-eng/quiz-factory |
 | Работающая версия | https://quiz-factory-danielk.vercel.app |
 | Скриншоты основных экранов | [docs/screenshots/](docs/screenshots/) — список ниже в разделе [«Скриншоты»](#скриншоты) |
-| История работы с AI | [docs/AI_HISTORY.md](docs/AI_HISTORY.md) |
 
 [![quiz-wide-quiz](docs/screenshots/quiz-wide-quiz.png)](docs/screenshots/quiz-wide-quiz.png)
 [![quiz-wide-question](docs/screenshots/quiz-wide-question.png)](docs/screenshots/quiz-wide-question.png)
@@ -392,11 +391,6 @@ vercel deploy --prod
 apps/quiz/        # приложение: app.py (FastAPI), engine.py, static/ (UI без сборки)
 core/              # ядро приложения (llm, memory, adaptation, persona, bandit, text…)
 tests/             # pytest, офлайн
-docs/              # AI_HISTORY.md, screenshots/
+docs/              # screenshots/
 app.py             # точка входа Vercel (serverless ASGI)
 ```
-
-## История работы с AI
-
-Диалог разработчика с AI-ассистентом по этому проекту, в хронологическом порядке —
-[docs/AI_HISTORY.md](docs/AI_HISTORY.md).
