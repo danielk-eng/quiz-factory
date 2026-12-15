@@ -758,9 +758,12 @@ class QuizEngine:
                 "фрагмента. Ответ — JSON-массив объектов с полями "
                 "question, answer, distractors, explanation, type, "
                 "difficulty.")}
+            prefs = f" Предпочтительные типы вопросов: {hint}." if hint else ""
             msgs[1] = {"role": "user", "content": (
                 f"Фрагмент статьи «{title}». Составь {max(4, count)} "
-                f"вопросов.\n\n{fragment}")}
+                f"{label} вопросов.{prefs} Для типа «верно/неверно» "
+                f"дай утверждение и ответ строго «Верно» или «Неверно».\n\n"
+                f"{fragment}")}
             try:
                 resp = await self.llm.chat(
                     msgs, temperature=0.4, max_tokens=LLM_MAX_TOKENS)
